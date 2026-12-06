@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StreamDesk">
+<title>StreamDesk</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<div id="loading" class="center-screen">
+  <div class="loading-box">
+    <div class="spinner" aria-label="Yükleniyor"></div>
+    <p id="loadingHint" class="muted small" hidden>Bilgisayara bağlanılıyor… Uzun sürerse: StreamDesk bilgisayarda açık mı, telefon aynı Wi‑Fi ağında mı, Windows güvenlik duvarında StreamDesk'e izin verildi mi?</p>
+  </div>
+</div>
+
+<section id="pairScreen" class="center-screen" hidden>
+  <form id="pairForm" class="card" autocomplete="off">
+    <img src="/icon.svg" alt="" class="logo" width="72" height="72">
+    <h1>StreamDesk</h1>
+    <p class="muted">Bilgisayardaki StreamDesk penceresinde yazan <b>6 haneli PIN</b>'i gir.</p>
+    <input id="pinInput" class="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required aria-label="PIN">
+    <input id="nameInput" maxlength="40" placeholder="Cihaz adı" aria-label="Cihaz adı">
+    <button class="btn primary wide" type="submit">Bağlan</button>
+    <p id="pairError" class="error" role="alert"></p>
+    <p class="muted small">İpucu: Bilgisayardaki QR kodu telefonun kamerasıyla okutursan PIN kendiliğinden girilir.</p>
+  </form>
+</section>
+
+<section id="deckScreen" hidden>
+  <header id="topbar">
+    <button id="backBtn" class="icon-btn" hidden aria-label="Geri">‹</button>
+    <h1 id="pageTitle"></h1>
+    <span id="connDot" class="conn" title="Bağlantı yok"></span>
+    <button id="editBtn" class="icon-btn" title="Düzenle" aria-label="Düzenle">✎</button>
+    <button id="fsBtn" class="icon-btn" title="Tam ekran" aria-label="Tam ekran">⛶</button>
+    <button id="settingsBtn" class="icon-btn" title="Ayarlar" aria-label="Ayarlar">⚙</button>
+  </header>
+  <nav id="editBar" hidden>
+    <div id="pageTabs" class="tabs"></div>
+    <div class="edit-actions">
+      <button id="addPageBtn" class="chip">+ Sayfa</button>
+      <button id="renamePageBtn" class="chip">Adlandır</button>
+      <button id="deletePageBtn" class="chip danger">Sayfayı sil</button>
+      <button id="doneBtn" class="chip primary">Bitti</button>
+    </div>
+  </nav>
+  <main id="grid"></main>
+  <div id="offline" hidden>Bağlantı koptu · yeniden bağlanılıyor…</div>
+</section>
+
+<aside id="editor" class="panel" hidden>
+  <form id="btnForm" autocomplete="off">
+    <div class="panel-head"><h2 id="edTitle">Buton</h2><button type="button" class="icon-btn" data-close aria-label="Kapat">✕</button></div>
+    <div class="ed-top">
+      <div id="preview" class="key preview"></div>
+      <div class="ed-fields">
+        <label>Etiket<input name="label" maxlength="60" placeholder="Örn. Mikrofon"></label>
+        <label>Simge<input name="icon" maxlength="16" placeholder="Emoji"></label>
+      </div>
+    </div>
+    <div id="emojiGrid" class="emoji-grid"></div>
+    <div id="colorRow" class="color-row"></div>
+    <label>Eylem
+      <select name="type">
+        <option value="hotkey">⌨️ Kısayol tuşu</option>
+        <option value="media">🎵 Medya tuşu</option>
+        <option value="text">💬 Metin yaz</option>
+        <option value="open">🚀 Aç (uygulama, dosya, site)</option>
+        <option value="command">🖥️ Komut çalıştır</option>
+        <option value="page">📁 Sayfaya git</option>
+        <option value="macro">🧩 Makro (birden çok adım)</option>
+        <option value="lock">🔒 Ekranı kilitle</option>
+        <option value="none">— Hiçbir şey</option>
+      </select>
+    </label>
+    <div class="fields" data-type="hotkey">
+      <label>Tuşlar
+        <span class="input-row"><input name="keys" placeholder="ctrl+shift+m" autocapitalize="off" spellcheck="false"><button type="button" id="recordBtn" class="chip">⏺ Kaydet</button></span>
+      </label>
+      <p class="muted small">Örnek: <code>ctrl+c</code> <code>alt+tab</code> <code>win+d</code> <code>ctrl+shift+esc</code> <code>f5</code></p>
+    </div>
+    <div class="fields" data-type="media">
+      <label>Medya tuşu
+        <select name="key">
+          <option value="playpause">⏯ Oynat / Duraklat</option>
+          <option value="next">⏭ Sonraki</option>
+          <option value="prev">⏮ Önceki</option>
+          <option value="stop">⏹ Durdur</option>
+          <option value="volup">🔊 Ses +</option>
+          <option value="voldown">🔉 Ses −</option>
+          <option value="mute">🔇 Sessiz</option>
+        </select>
+      </label>
+    </div>
+    <div class="fields" data-type="text">
+      <label>Yazılacak metin<textarea name="text" rows="3"></textarea></label>
+      <label class="check"><input type="checkbox" name="enter"> Sonunda Enter'a bas</label>
+    </div>
+    <div class="fields" data-type="open">
+      <label>Ne açılsın?<input name="target" placeholder="notepad · C:\Oyunlar\oyun.exe · https://…" autocapitalize="off" spellcheck="false"></label>
+      <label>Parametreler (isteğe bağlı)<input name="args" autocapitalize="off" spellcheck="false"></label>
+      <div id="openPresets" class="chips"></div>
+    </div>
+    <div class="fields" data-type="command">
+      <label>Komut<textarea name="cmd" rows="3" autocapitalize="off" spellcheck="false"></textarea></label>
+      <div id="cmdPresets" class="chips"></div>
+      <p class="muted small">Komut bilgisayarda gizli pencerede çalışır; çıktısı ya da hatası telefonda görünür.</p>
+    </div>
+    <div class="fields" data-type="page">
+      <label>Hedef sayfa<select name="page"></select></label>
+    </div>
+    <div class="fields" data-type="macro">
+      <label>Makro<textarea name="script" rows="6" autocapitalize="off" spellcheck="false" placeholder="tuş ctrl+c&#10;bekle 200&#10;yaz Merhaba"></textarea></label>
+      <p class="muted small">Her satıra bir komut: <code>tuş ctrl+c</code> <code>yaz metin</code> <code>bekle 500</code> <code>aç notepad</code> <code>medya next</code> <code>komut …</code> <code>kilitle</code></p>
+    </div>
+    <label class="check"><input type="checkbox" name="confirm"> Basınca onay iste</label>
+    <p id="edError" class="error" role="alert"></p>
+    <div class="ed-actions">
+      <button type="button" id="moveLeft" class="icon-btn" title="Sola taşı" aria-label="Sola taşı">◀</button>
+      <button type="button" id="moveRight" class="icon-btn" title="Sağa taşı" aria-label="Sağa taşı">▶</button>
+      <span class="spacer"></span>
+      <button type="button" id="testBtn" class="btn">Dene</button>
+      <button type="button" id="deleteBtn" class="btn danger">Sil</button>
+      <button type="submit" class="btn primary">Kaydet</button>
+    </div>
+  </form>
+</aside>
+
+<aside id="settings" class="panel" hidden>
+  <div class="panel-head"><h2>Ayarlar</h2><button type="button" class="icon-btn" data-close aria-label="Kapat">✕</button></div>
+  <section id="pairSection" hidden>
+    <h3>Telefonu bağla</h3>
+    <p class="muted small">Telefonun kamerasıyla okut. Telefon ve bilgisayar aynı Wi‑Fi ağında olmalı.</p>
+    <div class="qr-wrap"><img id="qrImg" alt="Eşleştirme QR kodu" width="220" height="220"></div>
+    <div class="pin-row"><span class="muted">PIN</span><b id="pinText">······</b><button id="newPinBtn" type="button" class="chip">Yeni PIN</button></div>
+    <div id="urlList" class="url-list"></div>
+    <h3>Eşleşmiş cihazlar</h3>
+    <ul id="deviceList" class="list"></ul>
+  </section>
+  <section>
+    <h3>Bu cihaz</h3>
+    <label class="row">Dikey ekranda sütun<select id="colsP"></select></label>
+    <label class="row">Yatay ekranda sütun<select id="colsL"></select></label>
+    <label class="row">Etiketleri göster<input type="checkbox" id="labelsChk"></label>
+    <label class="row">Titreşim<input type="checkbox" id="vibrateChk"></label>
+    <label class="row">Ekranı açık tut<input type="checkbox" id="awakeChk"></label>
+    <p id="iosTip" class="muted small" hidden>iPhone'da tam ekran için Safari'de Paylaş → Ana Ekrana Ekle.</p>
+  </section>
+  <section>
+    <h3>Yedek</h3>
+    <div class="btn-row">
+      <button id="exportBtn" type="button" class="btn">Dışa aktar</button>
+      <label class="btn">İçe aktar<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+    </div>
+  </section>
+  <section id="forgetSection" hidden>
+    <button id="forgetBtn" type="button" class="btn danger wide">Bu cihazın bağlantısını kaldır</button>
+  </section>
+  <p id="about" class="muted small center"></p>
+</aside>
+
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

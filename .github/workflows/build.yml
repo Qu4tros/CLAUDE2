@@ -1,0 +1,64 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  windows-smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go build -o StreamDesk.exe .
+      - name: Start and query the agent
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\StreamDesk.exe -ArgumentList '-dry-run','-no-browser','-port','18765','-config','sd-test.json' -PassThru -RedirectStandardOutput out.txt
+          Start-Sleep -Seconds 3
+          $h = Invoke-RestMethod http://127.0.0.1:18765/api/health
+          Get-Content out.txt
+          Stop-Process -Id $p.Id
+          if ($h.app -ne 'streamdesk') { throw "unexpected health response" }
+
+  build:
+    needs: [test, windows-smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Cross-compile
+        run: |
+          mkdir -p dist
+          build() { GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w" -o "dist/$3" .; }
+          build windows amd64 StreamDesk.exe
+          build windows arm64 StreamDesk-arm64.exe
+          build linux   amd64 streamdesk-linux-amd64
+          build darwin  arm64 streamdesk-macos-arm64
+          build darwin  amd64 streamdesk-macos-amd64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreamDesk
+          path: dist/
